@@ -33,6 +33,9 @@ map('n', '<M-a>', 'ggVG', { desc = 'Select All' })
 map('n', keys.CTRL_SHIFT_F, function()
   require('pc.find_in_path').open()
 end, { desc = 'Find in Path' })
+map('x', keys.CTRL_SHIFT_F, function()
+  require('pc.find_in_path').open_selection()
+end, { desc = 'Find in Path: the selected text' })
 
 -- Replace in Path (Ctrl+Shift+R): matches go to the Find window, then confirm to replace all
 local function replace_in_path()

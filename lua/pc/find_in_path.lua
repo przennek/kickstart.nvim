@@ -37,4 +37,13 @@ function M.open(opts)
   require('telescope.builtin').live_grep(opts)
 end
 
+--- Find in Path on a selection (Visual mode), like IDEA: the selected text (its first line) is
+--- the query; the selection ends, the file is left alone (the log: y, Space sg, typed again)
+function M.open_selection(opts)
+  local lines = vim.fn.getregion(vim.fn.getpos 'v', vim.fn.getpos '.', { type = vim.fn.mode() })
+  local text = vim.trim(lines[1] or '')
+  vim.api.nvim_feedkeys(vim.keycode '<Esc>', 'nx', false)
+  M.open(vim.tbl_extend('force', opts or {}, { default_text = text }))
+end
+
 return M
