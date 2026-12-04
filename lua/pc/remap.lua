@@ -107,14 +107,37 @@ end, { desc = '[N]ew scratch file' })
 
 -- Back / Forward (Ctrl+Alt+H/L in IDEA, but Ctrl+Alt+H/L switches GNOME workspaces here)
 -- (in a diff, Back leaves the whole diff instead of stepping back in one side: pc.diff_ui)
+-- A place in a file an agent / git rewrote shorter (reloaded: Neovim does not move the marks then)
+-- said "E19: Mark has invalid line number" on every press and stayed put (the log 2026-11-26);
+-- such places are passed over, as IDEA does
+local function jump(key)
+  local count = vim.v.count1
+  for _ = 1, 100 do
+    local buf, pos = vim.api.nvim_get_current_buf(), vim.api.nvim_win_get_cursor(0)
+    local ok, err = pcall(vim.cmd, 'normal! ' .. count .. key)
+    count = 1
+    if ok then
+      return
+    end
+    if not tostring(err):find('E19', 1, true) then
+      return
+    end
+    -- it did get to that file: done; still the same place: the next one
+    if vim.api.nvim_get_current_buf() ~= buf or not vim.deep_equal(vim.api.nvim_win_get_cursor(0), pos) then
+      return
+    end
+  end
+end
 map('n', '<M-h>', function()
   if require('pc.diff_ui').active() then
     vim.schedule(require('pc.diff_ui').close)
-    return ''
+    return
   end
-  return '<C-o>'
-end, { expr = true, desc = 'Back' })
-map('n', '<M-l>', '<C-i>', { desc = 'Forward' })
+  jump '\15'
+end, { desc = 'Back' })
+map('n', '<M-l>', function()
+  jump '\t'
+end, { desc = 'Forward' })
 
 -- Problems: F2 / Shift+F2 = next / previous, Alt+F1 = error description
 -- Alt+6 window is in ide-ui.lua
