@@ -1,7 +1,7 @@
 # Alacritty on macOS for this Neovim config: Cmd+<key> works like in IntelliJ on the Mac.
 # Cmd+<key> is sent as Alt+<key> (the Linux keymap of this config), for every key Neovim maps;
 # Cmd+C / Cmd+V / Cmd+Q / Cmd+M / Cmd+Tab stay macOS (Cmd+H/J/K/L = splits). Option works as Alt too.
-# Install: cp extras/alacritty/macos.toml ~/.config/alacritty/alacritty.toml
+# Install: not a copy — ~/.config/alacritty/alacritty.toml imports this file (macos.local.toml)
 
 [terminal]
 # login shell, so Homebrew's tmux is on the PATH

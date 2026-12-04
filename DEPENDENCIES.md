@@ -29,7 +29,8 @@ Java, Maven i Gradle przez [SDKMAN](https://sdkman.io) — konfiguracja bierze J
 
 ```sh
 curl -s "https://get.sdkman.io" | bash
-sdk install java          # jdtls wymaga JDK 21+
+sdk install java 25-tem   # jdtls z Masona wymaga JDK 25; startuje na najnowszym zainstalowanym
+                          # JDK, projekty zostają na swoim SDK, domyślne JDK się nie zmienia
 sdk install maven
 sdk install gradle
 ```
@@ -41,13 +42,26 @@ Skróty w stylu IntelliJ, których terminal sam nie wyśle (`Ctrl+Tab`, `Ctrl+Sh
 
 - **Linux**: Alacritty — `extras/alacritty/linux.toml` → `~/.config/alacritty/alacritty.toml`
   (zakłada też tmux jako powłokę startową).
-- **macOS**: Alacritty — `extras/alacritty/macos.toml` → `~/.config/alacritty/alacritty.toml`
-  (`brew install --cask alacritty`, jest w Brewfile). Wysyła `Cmd+<klawisz>` jako `Alt+<klawisz>`
-  dla wszystkich skrótów, których używa ten config, więc wciskasz to samo co w IntelliJ na Macu
-  (`Cmd+1` drzewo, `Cmd+E` ostatnie pliki, `Cmd+,` Settings…); te same tłumaczenia `Ctrl+Shift+…`
-  co na Linuksie; Option też działa jako Alt; tmux na starcie. `Cmd+C` / `Cmd+V` / `Cmd+Q` /
-  `Cmd+H` / `Cmd+M` / `Cmd+Tab` zostają skrótami macOS. Przy pierwszym uruchomieniu macOS może
-  zapytać o zgodę na otwarcie aplikacji spoza App Store (*System Settings → Privacy & Security*).
+- **macOS**: Alacritty (`brew install --cask alacritty`, jest w Brewfile). Nie kopiuj
+  `macos.toml` — kopia się starzeje (nowe skróty nie dochodzą). Zainstaluj mały plik, który go
+  importuje, a w nim trzymaj tylko własne ustawienia (np. `window.decorations`, `font.size`):
+
+  ```sh
+  cp ~/.config/nvim/extras/alacritty/macos.local.toml ~/.config/alacritty/alacritty.toml
+  ```
+
+  `macos.toml` wysyła `Cmd+<klawisz>` jako `Alt+<klawisz>` dla wszystkich skrótów, których używa
+  ten config, więc wciskasz to samo co w IntelliJ na Macu (`Cmd+1` drzewo, `Cmd+E` ostatnie
+  pliki, `Cmd+,` Settings…); te same tłumaczenia `Ctrl+Shift+…` co na Linuksie; Option też działa
+  jako Alt; tmux na starcie. `Cmd+C` / `Cmd+V` / `Cmd+Q` / `Cmd+M` / `Cmd+Tab` zostają skrótami
+  macOS; `Cmd+H` / `Cmd+J` / `Cmd+K` / `Cmd+L` przełączają splity (jak `Ctrl+H/J/K/L`). Przy
+  pierwszym uruchomieniu macOS może zapytać o zgodę na otwarcie aplikacji spoza App Store
+  (*System Settings → Privacy & Security*).
+- **Zewnętrzna klawiatura PC na Macu** (np. Cooler Master QuickFire XT): Karabiner-Elements
+  zamienia `left_command` i `left_option`, więc klawisz Alt obok spacji wysyła `Cmd` — i dopiero
+  wiązania `Command` w `macos.toml` zamieniają go na Alt dla Neovima.
+- **iTerm2 nie działa** z tym configiem: zabiera `Cmd+1…9` na karty, a klawisz Alt obok spacji
+  (po zamianie Karabinera) nie wysyła tam nic (działa tylko `Win+klawisz`). Używaj Alacritty.
 
 Czcionka: JetBrains Mono Nerd Font (ikony w drzewie, na pasku statusu, w debuggerze).
 

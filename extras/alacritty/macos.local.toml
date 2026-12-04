@@ -1,0 +1,14 @@
+# ~/.config/alacritty/alacritty.toml on the Mac. The shared settings come from macos.toml in this
+# repository, so new shortcuts arrive with `git pull` (a copy of macos.toml went stale: it missed
+# Cmd+Shift+I). Only your own choices go here; they win over the imported file.
+# Install: cp ~/.config/nvim/extras/alacritty/macos.local.toml ~/.config/alacritty/alacritty.toml
+
+[general]
+import = ["~/.config/nvim/extras/alacritty/macos.toml"]
+
+# Your choices, for example:
+# [window]
+# decorations = "None"
+#
+# [font]
+# size = 13
