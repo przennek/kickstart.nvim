@@ -80,6 +80,31 @@ local function own_workspace(root_dir)
 end
 
 local function start_jdtls()
+  -- A Java buffer whose file is not on disk (an agent / git deleted it while a diff or a window
+  -- still showed it, and the buffer was opened again): nvim-jdtls saves such a buffer before it
+  -- attaches ("implicit save"), which brought deleted files back as empty ones (the log
+  -- 2026-11-25: three deleted tracked files were 0-byte again, git said M instead of D). The
+  -- server attaches once the file is written (a new file: autosave after typing, or :w).
+  local buf = vim.api.nvim_get_current_buf()
+  local name = vim.api.nvim_buf_get_name(buf)
+  if vim.bo[buf].buftype == '' and name ~= '' and not name:match '^%a[%w+.-]*://' and not vim.uv.fs_stat(name) then
+    if not vim.b[buf].pc_jdtls_after_write then
+      vim.b[buf].pc_jdtls_after_write = true
+      vim.api.nvim_create_autocmd('BufWritePost', {
+        buffer = buf,
+        once = true,
+        callback = function()
+          vim.b[buf].pc_jdtls_after_write = nil
+          vim.schedule(function()
+            if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype == 'java' then
+              vim.api.nvim_buf_call(buf, start_jdtls)
+            end
+          end)
+        end,
+      })
+    end
+    return
+  end
   local jdtls = require 'jdtls'
   local mason = vim.fn.stdpath 'data' .. '/mason'
   local root_dir = vim.fs.root(0, { 'mvnw', 'gradlew', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'settings.gradle', '.git' }) or vim.fn.getcwd()
