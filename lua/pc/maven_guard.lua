@@ -59,12 +59,19 @@ local function set_autobuild(enabled)
   end
 end
 
+local leaving = false
+
 local function check()
+  if leaving then
+    return
+  end
   if #jdtls_clients() == 0 then
     paused = false
     return
   end
-  vim.system({ 'ps', 'axo', 'pid=,ppid=,command=' }, { text = true }, function(out)
+  -- a process that cannot start (EMFILE: out of file descriptors; the log 2026-11-25 had it as
+  -- "Error in VimLeavePre Autocommands" on :qa) only skips this look
+  pcall(vim.system, { 'ps', 'axo', 'pid=,ppid=,command=' }, { text = true }, function(out)
     vim.schedule(function()
       if out.code ~= 0 then
         return
@@ -96,8 +103,22 @@ function M.start()
   timer:start(INTERVAL, INTERVAL, vim.schedule_wrap(check))
 end
 
+local group = vim.api.nvim_create_augroup('pc-maven-guard', { clear = true })
+
+-- quitting: the language servers' shutdown waits and runs scheduled callbacks meanwhile; no
+-- more `ps` then
+vim.api.nvim_create_autocmd('VimLeavePre', {
+  group = group,
+  callback = function()
+    leaving = true
+    if timer then
+      timer:stop()
+    end
+  end,
+})
+
 vim.api.nvim_create_autocmd('LspAttach', {
-  group = vim.api.nvim_create_augroup('pc-maven-guard', { clear = true }),
+  group = group,
   callback = function(event)
     local client = vim.lsp.get_client_by_id(event.data.client_id)
     if client and client.name == 'jdtls' then
