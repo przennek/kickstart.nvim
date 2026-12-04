@@ -48,6 +48,11 @@ function M.jdks()
       table.insert(list, dir)
     end
   end
+  for _, dir in ipairs(vim.fn.glob('/Library/Java/JavaVirtualMachines/*/Contents/Home', false, true)) do
+    if vim.uv.fs_stat(dir .. '/bin/javac') then
+      table.insert(list, dir)
+    end
+  end
   return list
 end
 

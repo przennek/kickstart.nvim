@@ -10,6 +10,21 @@ local function jdk_home()
   return vim.env.JAVA_HOME
 end
 
+-- The JDK jdtls itself runs on: the newest installed one. jdtls from Mason needs a recent Java
+-- (1.63: 25) and quit with exit code 13 "osgi.ee version=25" on SDKMAN's default 21; the default
+-- JDK does not change and projects keep their own SDK (jdk_runtimes below).
+local function jdtls_java_home()
+  local structure = require 'pc.project_structure'
+  local best, best_major
+  for _, home in ipairs(structure.jdks()) do
+    local major = tonumber(structure.java_version(home) or '')
+    if major and vim.uv.fs_stat(home .. '/bin/java') and (not best_major or major > best_major) then
+      best, best_major = home, major
+    end
+  end
+  return best or jdk_home()
+end
+
 -- Every installed JDK is offered to jdtls, like IDEA's SDK table; the default one is the
 -- project's SDK from Project Structure (pc.project_structure), else SDKMAN's current
 local function jdk_runtimes(root)
@@ -162,7 +177,7 @@ local function start_jdtls()
     },
   }
 
-  local java_home = jdk_home()
+  local java_home = jdtls_java_home()
   jdtls.start_or_attach {
     name = 'jdtls',
     cmd = {
@@ -282,6 +297,9 @@ return {
   ft = 'java',
   dependencies = { 'mfussenegger/nvim-dap', 'hrsh7th/cmp-nvim-lsp' },
   config = function()
+    -- nvim-jdtls' plugin file has just defined its own :JdtWipeDataAndRestart; ours also wipes
+    -- the project files in .idea/nvim/eclipse (pc.invalidate_caches)
+    require('pc.invalidate_caches').commands()
     vim.api.nvim_create_autocmd('FileType', {
       pattern = 'java',
       group = vim.api.nvim_create_augroup('pc-jdtls', { clear = true }),
