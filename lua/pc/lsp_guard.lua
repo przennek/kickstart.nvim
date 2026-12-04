@@ -56,6 +56,37 @@ local function foreign(err)
   return text:find(FOREIGN, 1, true) ~= nil
 end
 
+-- jdtls has the file's folder only as a plain (non-Java) project: its import of that project
+-- failed or is stale. sonarlint asked for the classpath on every change and showed "Error
+-- executing java.project.getClasspaths: Launch configuration … references non-existing project"
+-- 171 times in four days (the log 2026-11-26..30), while Go to Declaration did nothing there.
+-- Now: analysed without a classpath, and one warning per project that says what fixes it.
+local NO_PROJECT = 'references non-existing project'
+local warned_no_project = {}
+
+local function no_project(err)
+  return type(err) == 'table' and tostring(err.message or ''):find(NO_PROJECT, 1, true) ~= nil
+end
+
+local function warn_no_project(cmd)
+  local uri = type(cmd) == 'table' and type(cmd.arguments) == 'table' and cmd.arguments[1]
+  local file = type(uri) == 'string' and uri:match '^file:' and vim.uri_to_fname(uri) or nil
+  local root = file and vim.fs.root(file, { 'pom.xml', 'build.gradle', 'build.gradle.kts', '.git' }) or '?'
+  if warned_no_project[root] then
+    return
+  end
+  warned_no_project[root] = true
+  vim.schedule(function()
+    vim.notify(
+      ('The Java server has no Java project for %s (its import failed or is stale): navigation and completion do not work there. :JdtWipeDataAndRestart imports it again; the reason is in :JdtShowLogs'):format(
+        vim.fn.fnamemodify(root, ':~')
+      ),
+      vim.log.levels.WARN
+    )
+  end)
+end
+M._no_project = no_project
+
 function M.sonarlint_foreign_files()
   local util = require 'sonarlint.jdtlsutil'
   if util.pc_foreign then
@@ -65,7 +96,10 @@ function M.sonarlint_foreign_files()
   local execute = util.execute_command
   util.execute_command = function(cmd, ...)
     local err, result = execute(cmd, ...)
-    if foreign(err) then
+    if no_project(err) then
+      warn_no_project(cmd)
+    end
+    if foreign(err) or no_project(err) then
       if type(cmd) == 'table' and cmd.command == 'java.project.isTestFile' then
         return nil, false
       end

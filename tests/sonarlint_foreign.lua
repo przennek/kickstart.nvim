@@ -8,6 +8,7 @@ local util = require 'sonarlint.jdtlsutil'
 local ERR = { code = -32001, message = 'Given URI does not belong to an existing Java source file.', data = { message = 'Given URI does not belong to an existing Java source file.' } }
 util.execute_command = function(cmd)
   if cmd.arguments[1]:find 'foreign' then return ERR, nil end
+  if cmd.arguments[1]:find 'stale' then return { code = -32603, message = 'Launch configuration 1795688703014 references non-existing project demo.' }, nil end
   if cmd.command == 'java.project.isTestFile' then return nil, true end
   if cmd.command == 'java.project.getClasspaths' then return nil, { projectRoot = 'r', classpaths = { 'a.jar' } } end
   return { message = 'other failure' }, nil
@@ -33,4 +34,16 @@ java._classpath_change_listener = { [1] = true }
 local ok, cfg = pcall(java.get_java_config_handler, nil, 'file:///foreign/A.java', { client_id = 1 })
 expect('handler: no error', ok, true)
 expect('handler: no error message', #notified, 0)
+-- a project jdtls did not import as Java: quiet, one warning for many calls
+notified = {}
+package.loaded['sonarlint.java'] = nil
+java = require 'sonarlint.java'
+java._classpath_change_listener = { [1] = true }
+for _ = 1, 5 do
+  ok = pcall(java.get_java_config_handler, nil, 'file:///stale/p/A.java', { client_id = 1 })
+end
+expect('stale project: no error', ok, true)
+vim.wait(200, function() return false end)
+expect('stale project: one warning, no errors', #notified, 1)
+expect('stale project: says how to fix', (notified[1] or ''):find('JdtWipeDataAndRestart', 1, true) ~= nil, true)
 os.exit(fails)

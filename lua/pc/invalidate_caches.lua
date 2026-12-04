@@ -87,6 +87,9 @@ function M.open()
             table.insert(done, 'Java data of all projects')
           elseif values.jdtls then
             vim.fn.delete(jdtls_dir(root), 'rf')
+            for _, other in ipairs(vim.fn.glob(jdtls_dir(root) .. '-[0-9]', false, true)) do
+              vim.fn.delete(other, 'rf')
+            end
             if eclipse_dir(root) then
               vim.fn.delete(eclipse_dir(root), 'rf')
             end
@@ -119,6 +122,51 @@ function M.open()
   }
 end
 
+--- jdtls' data of the project: the workspace (also the -2… of a second Neovim) and Eclipse's
+--- project files in .idea/nvim/eclipse, then jdtls starts again and imports the project anew.
+--- nvim-jdtls' own :JdtWipeDataAndRestart deleted only the workspace: the project files behind its
+--- link stayed and came back with the next start; it also did not exist before a Java file was
+--- opened (the log 2026-11-30: E492 in the tree, then jdtls still "references non-existing project").
+function M.wipe_java()
+  local roots = { [require('pc.project_structure').root()] = true }
+  for _, client in ipairs(vim.lsp.get_clients { name = 'jdtls' }) do
+    if client.config.root_dir then
+      roots[client.config.root_dir] = true
+    end
+    client:stop(true)
+  end
+  vim.defer_fn(function()
+    for root in pairs(roots) do
+      vim.fn.delete(jdtls_dir(root), 'rf')
+      for _, other in ipairs(vim.fn.glob(jdtls_dir(root) .. '-[0-9]', false, true)) do
+        vim.fn.delete(other, 'rf')
+      end
+      if eclipse_dir(root) then
+        vim.fn.delete(eclipse_dir(root), 'rf')
+      end
+    end
+    local n = 0
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].filetype == 'java' then
+        n = n + 1
+        vim.api.nvim_exec_autocmds('FileType', { buffer = buf, modeline = false })
+      end
+    end
+    vim.notify(
+      ('Java server data wiped (%s); the project is imported again%s'):format(
+        table.concat(vim.tbl_map(function(r)
+          return vim.fn.fnamemodify(r, ':~')
+        end, vim.tbl_keys(roots)), ', '),
+        n == 0 and ' when you open a Java file' or ''
+      )
+    )
+  end, 500)
+end
+
 vim.api.nvim_create_user_command('InvalidateCaches', M.open, { desc = 'Invalidate Caches…' })
+function M.commands()
+  vim.api.nvim_create_user_command('JdtWipeDataAndRestart', M.wipe_java, { desc = 'Java server: wipe its data of this project and restart' })
+end
+M.commands()
 
 return M
