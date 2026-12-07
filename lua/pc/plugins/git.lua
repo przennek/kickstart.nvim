@@ -17,7 +17,13 @@ local function compare_with_branch(file_only)
         actions.select_default:replace(function()
           local entry = require('telescope.actions.state').get_selected_entry()
           actions.close(prompt_bufnr)
-          diff_with(entry.value, file_only and file or nil)
+          -- a branch: what this branch changed since it left it (pc.split_diff.branch_base)
+          local root = vim.fs.root(file ~= '' and file or 0, '.git') or vim.fn.getcwd()
+          local rev, name = require('pc.split_diff').branch_base(entry.value, root)
+          if rev ~= entry.value then
+            vim.notify('Diff with ' .. name)
+          end
+          diff_with(rev, file_only and file or nil)
         end)
         return true
       end,
@@ -88,12 +94,12 @@ local function branches_popup()
       actions.select_default:replace(function()
         local ref = state.get_selected_entry().value
         actions.close(prompt_bufnr)
-        require('pc.split_diff').open(ref)
+        require('pc.split_diff').open(ref, nil, true)
       end)
       map({ 'i', 'n' }, '<C-f>', function()
         local ref = state.get_selected_entry().value
         actions.close(prompt_bufnr)
-        require('pc.split_diff').open(ref, file)
+        require('pc.split_diff').open(ref, file, true)
       end)
       map({ 'i', 'n' }, '<C-o>', actions.git_checkout)
       return true
@@ -369,8 +375,8 @@ return {
         end,
         desc = 'VCS: Abort merge / rebase',
       },
-      { '<leader>vw', compare_with_branch(true), desc = 'VCS: Compare file [w]ith branch' },
-      { '<leader>vW', compare_with_branch(false), desc = 'VCS: Compare project [W]ith branch' },
+      { '<leader>vw', compare_with_branch(true), desc = 'VCS: Compare file [w]ith branch (diff)' },
+      { '<leader>vW', compare_with_branch(false), desc = 'VCS: Compare project [W]ith branch (branch diff, review vs master)' },
       { '<leader>vo', compare_with_revision, desc = 'VCS: Compare file with revision ([o]lder version)' },
       { '<leader>d', branches_popup, desc = 'Git Branches' },
       -- Show Diff (Cmd+D): the current file against HEAD
@@ -405,6 +411,12 @@ return {
         { desc = 'Resolve simple conflicts' },
       })
       return {
+        hooks = {
+          -- after Diffview's own window options (foldenable = true on every file)
+          diff_buf_win_enter = function(_, winid)
+            require('pc.diff_ui').apply_collapse(winid)
+          end,
+        },
         keymaps = {
           view = view,
           -- F4: the file in the editor, the diff stays (Space vd back), as F4 in a diff

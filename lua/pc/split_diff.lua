@@ -11,7 +11,9 @@
 local M = {}
 
 ---@class pc.SplitDiff
----@field ref string
+---@field ref string     what the diff is with (a merge-base when reviewing a branch)
+---@field branch? string the branch reviewed against (M.branch_base finds ref again on changes)
+---@field label? string  what to call it
 ---@field root string
 ---@field files string[]  paths relative to root
 ---@field status? table<string, string>  M / A / D … of each file (the changes list)
@@ -146,7 +148,7 @@ local function show(s, idx, from_end)
   if vim.wo.diff and vim.fn.diff_hlID(edge, 1) == 0 then
     pcall(vim.cmd.normal, { from_end and '[c' or ']c', bang = true })
   end
-  vim.api.nvim_echo({ { ('Diff with %s: %d/%d %s'):format(s.ref, idx, #s.files, rel), 'ModeMsg' } }, false, {})
+  vim.api.nvim_echo({ { ('Diff with %s: %d/%d %s'):format(s.branch and s.ref ~= s.branch and (s.branch .. ' (since the branch left it)') or s.ref, idx, #s.files, rel), 'ModeMsg' } }, false, {})
 end
 
 -- Files changed against `ref`: paths, { path = M/A/D… }; nil, error when git fails
@@ -168,9 +170,30 @@ local function changed_files(ref, root)
   return files, status
 end
 
+--- Reviewing a branch against master: what the branch changed since it left master, like a pull
+--- request, when both sides moved on (master's newer commits showed up as changes reversed: the
+--- user, 2026-12-07, "UX przeglądania diff branch vs master"). When only `ref` moved (origin/master
+--- not pulled yet) or only HEAD did, the plain diff with `ref` is the same thing or what you want.
+---@return string rev to diff with, string what to call it
+function M.branch_base(ref, root)
+  local counts = git({ 'rev-list', '--left-right', '--count', ref .. '...HEAD' }, root)
+  local theirs, own = (counts.code == 0 and counts.stdout or ''):match '(%d+)%s+(%d+)'
+  if not (theirs and tonumber(theirs) > 0 and tonumber(own) > 0) then
+    return ref, ref
+  end
+  local base = vim.trim(git({ 'merge-base', ref, 'HEAD' }, root).stdout or '')
+  if base == '' then
+    return ref, ref
+  end
+  return base, ('%s (since the branch left it; %s newer on %s not shown)'):format(ref, theirs, ref)
+end
+
 -- what the diff depends on: the commit of the branch, HEAD and the list of changed files
 local function state_of(s)
-  local out = git({ 'rev-parse', s.ref, 'HEAD' }, s.root)
+  if s.branch then
+    s.ref, s.label = M.branch_base(s.branch, s.root)
+  end
+  local out = git({ 'rev-parse', s.branch or s.ref, s.ref, 'HEAD' }, s.root)
   local list = not s.single and git({ 'diff', '--name-status', s.ref }, s.root).stdout or ''
   return out.stdout .. list
 end
@@ -195,7 +218,7 @@ function M.refresh()
     end
     if #files == 0 then
       M.close()
-      return vim.notify('No differences with ' .. s.ref .. ' any more')
+      return vim.notify('No differences with ' .. (s.label or s.ref) .. ' any more')
     end
     s.files, s.status = files, status
     s.idx = 1
@@ -221,10 +244,15 @@ function M.refresh()
   end
 end
 
---- Open a diff in the current window. `file` (absolute path) limits it to one file.
-function M.open(ref, file)
+--- Open a diff in the current window. `file` (absolute path) limits it to one file. `branch`:
+--- `ref` is a branch to review this one against (M.branch_base), not a commit
+function M.open(ref, file, branch)
   M.close()
   local root = vim.fs.root(file or 0, '.git') or vim.fn.getcwd()
+  local name = ref
+  if branch then
+    ref, name = M.branch_base(name, root)
+  end
   local files, status
   if file then
     files = { vim.fs.relpath(root, file) or file }
@@ -235,7 +263,7 @@ function M.open(ref, file)
       return vim.notify(err, vim.log.levels.ERROR)
     end
     if #files == 0 then
-      return vim.notify('No differences with ' .. ref)
+      return vim.notify('No differences with ' .. name)
     end
     -- start at the file you are in when it changed
     local here = vim.fs.relpath(root, vim.api.nvim_buf_get_name(0))
@@ -248,6 +276,8 @@ function M.open(ref, file)
   end
   local s = {
     ref = ref,
+    branch = branch and name:match '^%S+' or nil,
+    label = name,
     root = root,
     files = files,
     idx = 1,
@@ -292,7 +322,7 @@ function M.open_list(s)
   } do
     vim.wo[s.listwin][opt] = value
   end
-  vim.wo[s.listwin].winbar = ('%%#Title# %d files%%* vs %s'):format(#s.files, s.ref:gsub('%%', '%%%%'))
+  vim.wo[s.listwin].winbar = ('%%#Title# %d files%%* vs %s'):format(#s.files, (s.label or s.ref):gsub('%%', '%%%%'))
   local function pick()
     local idx = vim.fn.line '.'
     if s.files[idx] then
@@ -347,7 +377,7 @@ function M.snapshot()
     return nil
   end
   local cursor = vim.api.nvim_win_is_valid(s.win) and vim.api.nvim_win_get_cursor(s.win) or { 1, 0 }
-  return { ref = s.ref, root = s.root, files = vim.deepcopy(s.files), status = vim.deepcopy(s.status or {}), single = s.single, idx = s.idx, cursor = cursor }
+  return { ref = s.ref, branch = s.branch, label = s.label, root = s.root, files = vim.deepcopy(s.files), status = vim.deepcopy(s.status or {}), single = s.single, idx = s.idx, cursor = cursor }
 end
 
 --- The diff of a snapshot again, in the current window (its list on the left as before)
@@ -355,6 +385,8 @@ function M.restore(snap)
   M.close()
   local s = {
     ref = snap.ref,
+    branch = snap.branch,
+    label = snap.label,
     root = snap.root,
     files = snap.files,
     idx = snap.idx,

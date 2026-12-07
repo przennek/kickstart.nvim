@@ -430,12 +430,22 @@ vim.api.nvim_create_autocmd('BufWinEnter', {
   end,
 })
 
+-- Collapse Unchanged Fragments: one switch for every diff (Diffview, the split diff, Local
+-- History…), kept in Settings → Editor. Diffview sets its own folds again on every file it shows
+-- (F7 into the next file folded everything back): its window hook gets ours after it
+function M.apply_collapse(win)
+  win = win or vim.api.nvim_get_current_win()
+  if vim.g.pc_diff_collapse ~= nil and vim.api.nvim_win_is_valid(win) and vim.wo[win].diff then
+    vim.wo[win].foldenable = vim.g.pc_diff_collapse
+  end
+end
+
 vim.api.nvim_create_autocmd('OptionSet', {
   group = vim.api.nvim_create_augroup('pc-diff-collapse', { clear = true }),
   pattern = 'diff',
   callback = function()
-    if vim.v.option_new and vim.g.pc_diff_collapse ~= nil then
-      vim.wo.foldenable = vim.g.pc_diff_collapse
+    if vim.v.option_new then
+      M.apply_collapse()
     end
   end,
 })
@@ -444,8 +454,8 @@ vim.api.nvim_create_autocmd('OptionSet', {
 function M.toggle_collapse()
   local on = vim.g.pc_diff_collapse == false
   require('pc.settings').set('diff_collapse', on)
-  vim.notify('Diffs: unchanged lines ' .. (on and 'collapsed' or 'shown'))
+  vim.notify(on and 'Diffs: unchanged fragments collapsed' or 'Diffs: whole files (unchanged fragments expanded)')
 end
-vim.keymap.set('n', '<leader>vz', M.toggle_collapse, { desc = 'Diff: collapse unchanged lines (on / off)' })
+vim.keymap.set('n', '<leader>vz', M.toggle_collapse, { desc = 'Diff: Collapse Unchanged Fragments / Expand All (on / off)' })
 
 return M
