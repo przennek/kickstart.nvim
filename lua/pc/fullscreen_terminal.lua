@@ -142,6 +142,15 @@ function M.toggle_agent(startup)
   M.toggle('Agent', nil, startup or (not M.started 'Agent' and require('pc.prompt_file').agent_command()) or nil)
 end
 
+--- The name of the full-screen terminal showing `buf` (nil: none of them)
+function M.name_of(buf)
+  for name, t in pairs(terms) do
+    if t.bufnr == buf then
+      return name
+    end
+  end
+end
+
 function M.is_open(name)
   return terms[name] ~= nil and terms[name]:is_open()
 end
