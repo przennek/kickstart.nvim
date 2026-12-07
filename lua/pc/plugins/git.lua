@@ -7,10 +7,47 @@ local function diff_with(ref, file)
   vim.cmd('DiffviewOpen ' .. ref .. (file and (' -- ' .. vim.fn.fnameescape(file)) or ''))
 end
 
+-- Branch pickers for a diff start on the main branch, not on the newest one: the log had
+-- Up ×6 there to reach master (2026-11-25). origin/HEAD names it, else main / master; never the
+-- branch you are on. Only while nothing is typed, once.
+local function select_main_branch()
+  local done = false
+  return function(picker)
+    if done or picker:_get_prompt() ~= '' then
+      return
+    end
+    done = true
+    local function git(args)
+      local out = vim.system(vim.list_extend({ 'git' }, args), { text = true }):wait()
+      return out.code == 0 and vim.trim(out.stdout) or ''
+    end
+    local current = git { 'branch', '--show-current' }
+    local default = git({ 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD' }):gsub('^origin/', '')
+    local wanted = {}
+    for _, name in ipairs { default, 'main', 'master', 'origin/' .. default, 'origin/main', 'origin/master' } do
+      if name ~= '' and name ~= 'origin/' and name ~= current then
+        table.insert(wanted, name)
+      end
+    end
+    local index = {}
+    local i = 0
+    for entry in picker.manager:iter() do
+      i = i + 1
+      index[entry.value] = index[entry.value] or i
+    end
+    for _, name in ipairs(wanted) do
+      if index[name] then
+        return picker:set_selection(picker:get_row(index[name]))
+      end
+    end
+  end
+end
+
 local function compare_with_branch(file_only)
   return function()
     local file = vim.fn.expand '%:p'
     require('telescope.builtin').git_branches {
+      on_complete = { select_main_branch() },
       prompt_title = file_only and ('Compare ' .. vim.fn.expand '%:t' .. ' with branch') or 'Compare project with branch',
       attach_mappings = function(prompt_bufnr)
         local actions = require 'telescope.actions'
@@ -86,6 +123,7 @@ end
 local function branches_popup()
   local file = vim.fn.expand '%:p'
   require('telescope.builtin').git_branches {
+    on_complete = { select_main_branch() },
     prompt_title = 'Git Branches · Enter: diff with working tree · C-f: this file · C-o: checkout',
     attach_mappings = function(prompt_bufnr, map)
       local actions = require 'telescope.actions'
