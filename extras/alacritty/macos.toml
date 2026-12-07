@@ -94,6 +94,8 @@ bindings = [
   { key = ",", mods = "Command", chars = "\u001b\u0013" },  # Settings (Cmd+,) = Ctrl+Alt+S
   { key = "Enter", mods = "Command", chars = "\u001b\r" },  # Show Context Actions
   { key = "Home", mods = "Command", chars = "\u001b[1;3H" },  # Navigation Bar
+  { key = "ArrowUp", mods = "Command", chars = "\u001b[1;3A" },  # terminal: previous prompt (start of the answer)
+  { key = "ArrowDown", mods = "Command", chars = "\u001b[1;3B" },  # terminal: next prompt
   { key = "ArrowUp", mods = "Command|Shift", chars = "\u001b[1;4A" },  # Move Statement Up
   { key = "ArrowDown", mods = "Command|Shift", chars = "\u001b[1;4B" },  # Move Statement Down
   { key = "Backspace", mods = "Command|Shift", chars = "\u001b\u007f" },  # Jump to Last Change
