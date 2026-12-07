@@ -5,7 +5,7 @@
 
 local M = {}
 
-local ROOTS = { '~/Projects', '~/IdeaProjects', '~/.config' }
+M.ROOTS = { '~/Projects', '~/IdeaProjects', '~/.config' }
 
 local function in_tmux()
   return vim.env.TMUX ~= nil
@@ -33,33 +33,70 @@ local function sessions()
   return list
 end
 
+local function same_dir(a, b)
+  return vim.fs.normalize(vim.fn.fnamemodify(a, ':p')):gsub('/$', '') == vim.fs.normalize(vim.fn.fnamemodify(b, ':p')):gsub('/$', '')
+end
+
+-- The session of `dir`: the open one started there, else a new one. Two projects with the same
+-- directory name (~/Projects/x and ~/.config/x, worktrees named alike) got one session: switching
+-- to the second one went to the first one's Neovim, and its diffs were of the other project
+-- (the user, 2026-12-07). The name is the directory's, with its parent's added when taken.
+local function session_for(dir)
+  local taken = {}
+  for _, s in ipairs(sessions()) do
+    if same_dir(s.path, dir) then
+      return s.name, true
+    end
+    taken[s.name] = true
+  end
+  local name = session_name(dir)
+  if taken[name] then
+    name = session_name(vim.fs.dirname(dir)) .. '_' .. name
+  end
+  local base, n = name, 2
+  while taken[name] do
+    name, n = base .. n, n + 1
+  end
+  return name, false
+end
+
 local function open(dir)
   if not in_tmux() then
     vim.cmd.tcd(vim.fn.fnameescape(dir))
     return require('telescope.builtin').find_files()
   end
-  local name = session_name(dir)
-  if tmux({ 'has-session', '-t=' .. name }).code ~= 0 then
+  local name, exists = session_for(dir)
+  if not exists then
     tmux { 'new-session', '-ds', name, '-c', dir }
   end
-  tmux { 'switch-client', '-t', name }
+  tmux { 'switch-client', '-t', '=' .. name }
 end
+M._session_for = session_for
 
 function M.pick()
   local items, seen = {}, {}
-  local current = in_tmux() and vim.trim(tmux({ 'display-message', '-p', '#S' }).stdout or '') or nil
+  local current = in_tmux() and vim.trim(tmux({ 'display-message', '-p', '#{session_path}' }).stdout or '') or nil
+  -- one entry per directory (a session is the directory it was started in, not its name)
+  local function shown(dir)
+    for _, d in ipairs(seen) do
+      if same_dir(d, dir) then
+        return true
+      end
+    end
+    return current and same_dir(dir, current)
+  end
   if in_tmux() then
     for _, s in ipairs(sessions()) do
-      if s.name ~= current then
-        table.insert(items, { label = '● ' .. s.name, dir = s.path })
-        seen[s.name] = true
+      if not shown(s.path) then
+        table.insert(items, { label = '● ' .. s.name .. '  ' .. vim.fn.fnamemodify(s.path, ':~'), dir = s.path })
+        table.insert(seen, s.path)
       end
     end
   end
-  for _, root in ipairs(ROOTS) do
+  for _, root in ipairs(M.ROOTS) do
     for name, type in vim.fs.dir(vim.fn.expand(root)) do
       local dir = vim.fn.expand(root) .. '/' .. name
-      if type == 'directory' and not seen[session_name(dir)] and session_name(dir) ~= current then
+      if type == 'directory' and not shown(dir) then
         table.insert(items, { label = '  ' .. vim.fn.fnamemodify(dir, ':~'), dir = dir })
       end
     end

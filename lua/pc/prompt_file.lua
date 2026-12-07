@@ -141,12 +141,9 @@ end
 -- (diffview://<repo>/.git/<rev>/<path>, fugitive://<repo>/.git//<rev>/<path>) is its file
 local function reference(buf)
   local name = vim.api.nvim_buf_get_name(buf)
-  local repo, rel = name:match '^diffview://(.-)/%.git/[^/]+/(.+)$'
-  if not repo then
-    repo, rel = name:match '^fugitive://(.-)/%.git//%x+/(.+)$'
-  end
-  if repo then
-    name = repo .. '/' .. rel
+  local side = require('pc.git_bufname').parse(name)
+  if side then
+    name = side.file
   end
   return name ~= '' and vim.fn.fnamemodify(name, ':~:.') or nil
 end

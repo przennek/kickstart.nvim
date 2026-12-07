@@ -91,7 +91,8 @@ end
 -- What a diff side shows: { kind = 'file' | 'revision' | 'other', text }
 local function describe(buf)
   local name = vim.api.nvim_buf_get_name(buf)
-  local rev = name:match '^fugitive://.-//(%x+)/' or name:match '^diffview://.-/%.git/([^/]+)/'
+  local side = require('pc.git_bufname').parse(name)
+  local rev = side and side.rev
   if rev then
     if rev == '0' or rev == ':0:' then
       return { kind = 'revision', text = 'staged (index)' }
@@ -196,11 +197,8 @@ end, { expr = true, desc = 'Close the diff' })
 -- file itself
 local function source_file(buf)
   local name = vim.api.nvim_buf_get_name(buf)
-  local repo, rel = name:match '^diffview://(.-)/%.git/[^/]+/(.+)$'
-  if not repo then
-    repo, rel = name:match '^fugitive://(.-)/%.git//%x+/(.+)$'
-  end
-  local file = repo and (repo .. '/' .. rel) or name
+  local side = require('pc.git_bufname').parse(name)
+  local file = side and side.file or name
   return file ~= '' and not file:match '^%a+://' and vim.uv.fs_stat(file) and file or nil
 end
 

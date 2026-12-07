@@ -417,9 +417,10 @@ function M.toggle_file_diff()
   end
   local file = vim.api.nvim_buf_get_name(0)
   -- a file shown by Diffview (diffview://<repo>/.git/<rev>/<path>) is that file of the repo
-  local repo, rel = file:match '^diffview://(.-)/%.git/[^/]+/(.+)$'
-  if repo then
-    file = repo .. '/' .. rel
+  local side = file:match '^diffview://' and require('pc.git_bufname').parse(file)
+  local repo = side and side.root
+  if side then
+    file = side.file
   end
   if file == '' or file:match '^%a+://' or not vim.uv.fs_stat(file) then
     return vim.notify('Show Diff: this buffer is not a file of the project', vim.log.levels.INFO)
